@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Starweb — Galaxy Conquest</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Start Menu Overlay -->
+  <div id="startOverlay" class="overlay">
+    <div class="menu-box">
+      <h1 class="menu-title">STARWEB</h1>
+      <p class="menu-subtitle">Conquer the galaxy. Balance your treasury. Be the last empire standing.</p>
+
+      <div class="menu-row">
+        <label for="systemCountSlider">Star Systems: <span id="systemCountLabel">570</span></label>
+        <input id="systemCountSlider" type="range" min="150" max="900" step="10" value="570" />
+      </div>
+
+      <div class="menu-row">
+        <label for="difficultySelect">AI Difficulty</label>
+        <select id="difficultySelect">
+          <option value="easy">Easy</option>
+          <option value="normal" selected>Normal</option>
+          <option value="hard">Hard</option>
+        </select>
+      </div>
+
+      <div class="menu-row">
+        <label for="ethicSelect">Empire Ethic</label>
+        <select id="ethicSelect">
+          <option value="militarist">Militarist (+20% prod, 1.15× atk / -20% convoy)</option>
+          <option value="mercantile">Mercantile (+35% convoy, +4 cap / -10% prod)</option>
+          <option value="defensive">Defensive (1.25× def, +20% art / -15% speed)</option>
+          <option value="expansionist">Expansionist (+25% bounties / +25% upkeep)</option>
+          <option value="technocrat">Technocrat (-30% warp time, -20% cost / -15% bounty)</option>
+        </select>
+      </div>
+
+      <button id="startBtn" class="primary-btn">Start Game</button>
+      <button id="continueBtn" class="primary-btn hidden" style="background:#2a2a2f;border:1px solid rgba(255,255,255,0.28);margin-top:8px;">Continue Saved Game</button>
+
+      <div class="menu-hint">
+        <span><b>WASD</b> / Right-drag: Pan</span>
+        <span><b>R/F</b> / Scroll: Zoom</span>
+        <span><b>Q/E</b>: Send Ships</span>
+        <span><b>C</b>: Supply Line</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Center HUD -->
+  <div id="topHud" class="hidden">
+    <div id="timerText">0s</div>
+    <div id="statusText">Game in progress</div>
+    <div id="sendAmountBox" class="hidden">Send: <span id="sendAmountValue">50%</span></div>
+  </div>
+
+  <!-- Bottom Left Buildings Panel -->
+  <div id="buildingsPanel" class="hud-panel hidden">
+    <button class="build-btn" data-building="artillery" title="Damages and destroys enemy ships within 250 Ly (Hotkey: 1)">
+      <span>[1] Artillery Station</span>
+      <span class="price">Price: 3500</span>
+    </button>
+    <button class="build-btn" data-building="shipyard" title="Increases ship production in this system by 0.55 per second (Hotkey: 2)">
+      <span>[2] Shipyard</span>
+      <span class="price">Price: 1500</span>
+    </button>
+    <button class="build-btn" data-building="tradepost" title="Generates credits & launches high-value trade convoys (Hotkey: 3)">
+      <span>[3] Trade Post</span>
+      <span class="price">Price: 1200</span>
+    </button>
+    <button class="build-btn" data-building="warpgate" title="Stellaris-style gateway: instantly teleports fleets between any two owned Warp Gates (Hotkey: 4)">
+      <span>[4] Warp Gate</span>
+      <span class="price">Price: 10000</span>
+    </button>
+    <button class="build-btn" data-building="research" title="Speeds up active technology research by +25% per center (Hotkey: 5)">
+      <span>[5] Research Center</span>
+      <span class="price">Price: 3000</span>
+    </button>
+    <button class="build-btn hidden" data-building="beacon" data-req-tech="inn1" title="Relay Beacon: extends sensor range & speed">
+      <span>Relay Beacon</span>
+      <span class="price">Price: 3500</span>
+    </button>
+    <button class="build-btn hidden" data-building="shield" data-req-tech="inn2" title="Shield Generator: reduces incoming artillery & boosts defense">
+      <span>Shield Generator</span>
+      <span class="price">Price: 6000</span>
+    </button>
+    <button class="build-btn hidden" data-building="exchange" data-req-tech="inn3" title="Banking Exchange: +40 Cr/s treasury interest cap">
+      <span>Banking Exchange</span>
+      <span class="price">Price: 8500</span>
+    </button>
+    <button class="build-btn hidden" data-building="foundry" data-req-tech="inn4" title="Ship Foundry: +1.2 ships/sec at system">
+      <span>Ship Foundry</span>
+      <span class="price">Price: 14000</span>
+    </button>
+    <button class="build-btn hidden" data-building="citadel" data-req-tech="inn5" title="Citadel Yard: +1.5 ships/sec & fortress defense">
+      <span>Citadel Yard</span>
+      <span class="price">Price: 22000</span>
+    </button>
+    <button id="militradeBtn" class="build-btn" title="Convert ships + 15 Cr/ship into docked Militrade units (Hotkey: M). Press V on a system to dispatch/dock.">
+      <span>[M] Militrade Fleet</span>
+      <span class="price">15 Cr / ship</span>
+    </button>
+  </div>
+
+  <!-- Bottom Center Action Bar -->
+  <div id="bottomBar" class="hidden">
+    <button id="surrenderBtn" class="bar-btn danger">Surrender</button>
+    <button id="capitalBtn" class="bar-btn">Teleport to capital</button>
+    <button id="techBtn" class="bar-btn">Tech</button>
+    <button id="helpBtn" class="bar-btn">Help</button>
+  </div>
+
+  <!-- Bottom Right Leaderboard + Empire Statistics -->
+  <div id="rightHud" class="hidden">
+    <div id="leaderboard" class="hud-panel"></div>
+    <div id="statsPanel" class="hud-panel">
+      <div class="stats-title">Empire Statistics</div>
+      <div class="stat-row"><span>Owned Systems:</span><span id="statSystems" class="val-green">0</span></div>
+      <div class="stat-row"><span>Ethic:</span><span id="statEthic">Militarist</span></div>
+      <div class="stat-row"><span>Ships:</span><span id="statShips">0</span></div>
+      <div class="stat-row"><span>Ship Production:</span><span id="statProd">0 /sec</span></div>
+      <div class="stat-row"><span>Credits:</span><span id="statCredits" class="val-gold">0</span></div>
+      <div class="stat-row"><span>Net Profit:</span><span id="statIncome" class="val-gold">0 /sec</span></div>
+      <div class="stat-row"><span>Upkeep:</span><span id="statUpkeep" style="color:#f87171;">0 /sec</span></div>
+    </div>
+  </div>
+
+  <!-- Tech Tree Modal -->
+  <div id="techOverlay" class="overlay hidden">
+    <div class="help-box" style="width:min(1120px, 95vw);">
+      <h2>Research &amp; Technology</h2>
+      <div id="techStatusText" style="color:#f4c44e;font-size:12px;margin-bottom:14px;">Select a technology to research (1 active slot).</div>
+      <div id="techGrid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;text-align:left;"></div>
+      <p class="help-close">Click Tech or press Escape to close</p>
+    </div>
+  </div>
+
+  <!-- Help Modal (Matches Screenshot Style) -->
+  <div id="helpOverlay" class="overlay hidden">
+    <div class="help-box">
+      <h2>Help</h2>
+      <p>Your task is to take over the galaxy and to be the last standing empire. In order to dominate the galaxy, you are required to learn the following:</p>
+      <div class="help-section">
+        <div>WASD or Drag while holding right click - Move camera around</div>
+        <div>Hold R / Scroll up - Zoom in</div>
+        <div>Hold F / Scroll down - Zoom out</div>
+      </div>
+      <div class="help-section">
+        <div>Select systems by clicking or dragging left mouse. <b>Top → Bottom drag</b> selects all owned systems; <b>Bottom → Top drag (dashed cyan "snip" mode)</b> selects only owned systems with <b>≥20 ships</b> or an <b>active supply line</b>. Hold Shift to multi-select, press Z to deselect all.</div>
+      </div>
+      <div class="help-section">
+        <div>To send ships (across multiple friendly systems & Warp Gates!), press Q or E while mousing over the target system. Adjust send % with <b>T (+)</b> and <b>G (-)</b>, or type exact digits shown at the top (Backspace to clear).</div>
+      </div>
+      <div class="help-section">
+        <div>To create a supply line (supports multi-hop friendly paths & Warp Gate teleports!), press C while hovering over the target system. Pressing C while not hovering cancels supply lines on selected systems.</div>
+      </div>
+      <div class="help-divider">---------------------[BUILDINGS]---------------------</div>
+      <div class="help-section">
+        <div>Selecting multiple systems builds in <b>all</b> eligible selected systems. Building prices scale as you expand, and Shipyards, Artillery, and Warp Gates have per-second credit upkeep.</div>
+        <div><b>[1] Artillery Station (base 3500 Cr, 4/s upkeep):</b> Damages and destroys enemy ships within 250 Ly.</div>
+        <div><b>[2] Shipyard (base 1500 Cr, 2.5/s upkeep):</b> +0.55 ships/sec at the system.</div>
+        <div><b>[3] Trade Post (base 1200 Cr):</b> Modest passive credits + launches gold trade convoys to your <b>farthest</b> Trade Post/Capital (max 2 outbound convoys per Trade Post; 3 for Mercantile).</div>
+        <div><b>[4] Warp Gate (5× Shipyard for first 2, 10× after, 25s build, 10/s upkeep):</b> Stellaris-style gateway that instantly teleports fleets between any two owned Warp Gates.</div>
+      </div>
+      <div class="help-divider">---------------------[MILITRADE]---------------------</div>
+      <div class="help-section">
+        <div><b>[M] Militrade Fleet (15 Cr / ship):</b> Converts ships in selected owned systems into autonomous patrol units. They require <b>no manual controls</b> — they automatically patrol within a <b>2-jump radius</b> like trade ships, raiding enemy convoys and defending yours with a <b>2× defense bonus</b>.</div>
+      </div>
+      <div class="help-divider">---------------------[ETHICS]---------------------</div>
+      <div class="help-section">
+        <div><b>Militarist:</b> +20% ship production &amp; 1.15× attack / -20% convoy payout.</div>
+        <div><b>Mercantile:</b> +35% convoy payout &amp; +4 max convoys / -10% ship production.</div>
+        <div><b>Defensive:</b> 1.25× system defense &amp; +20% Artillery DPS / -15% fleet speed.</div>
+        <div><b>Expansionist:</b> +25% capture bounties / +25% building upkeep.</div>
+        <div><b>Technocrat:</b> -30% Warp Gate build time &amp; -20% Warp Gate cost / -15% bounties.</div>
+      </div>
+      <div class="help-divider">---------------------[ECONOMY & WORLD]---------------------</div>
+      <div class="help-section">
+        <div>Ships are produced for free. Credits come from Trade Posts, long-distance trade convoys, capped treasury interest, capture bounties, and conquering empires/tribes.</div>
+        <div><b>Tribes:</b> Dark-grey minor pockets capped at <b>60 ships</b> that buffer early borders and award bonus credits when absorbed.</div>
+        <div><b>Spawns & Saves:</b> Click any star system at game start to found your capital. Games <b>auto-save every 10s</b> to both the host server and browser storage so you can continue on any device.</div>
+        <div><b>Minimap:</b> Click anywhere on the top-left minimap to jump the camera there.</div>
+      </div>
+      <p class="help-close">Click the help button or press Escape to close the help menu</p>
+    </div>
+  </div>
+
+  <!-- End Game Modal -->
+  <div id="endOverlay" class="overlay hidden">
+    <div class="menu-box">
+      <h1 id="endTitle" class="menu-title">VICTORY</h1>
+      <p id="endSubtitle" class="menu-subtitle"></p>
+      <button id="restartBtn" class="primary-btn">Play Again</button>
+    </div>
+  </div>
+
+  <!-- Selected System Quick Toast -->
+  <div id="toast" class="hidden"></div>
+
+  <script src="game.js"></script>
+</body>
+</html>
